@@ -21,9 +21,12 @@
                     <x-nav-link :href="route('product-index')" :active="request()->routeIs('product')">
                         {{ __('Product') }}
                     </x-nav-link>
+
+                    <x-nav-link :href="route('product-create')" :active="request()->routeIs('product')">
+                        {{ __('Add Product') }}
+                    </x-nav-link>
                 </div>
             </div>
-
 
 
             <!-- Settings Dropdown -->

@@ -11,12 +11,42 @@ class ProductController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $data = product::all();
-        return view("master-data.product-master.index-product", compact("data"));
-    }
+        // Membuat query builder baru untuk model Product
+        $query = Product::query();
 
+        // Cek apakah ada parameter 'search' di request
+        if ($request->has('search') && $request->search != '') {
+            // Melakukan pencarian berdasarkan nama produk atau informasi
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('product_name', 'like', '%' . $search . '%')
+                    ->orWhere('producer', 'like', '%' . $search . '%')
+                    ->orWhere('type', 'like', '%' . $search . '%')
+                    ->orWhere('unit', 'like', '%' . $search . '%');
+            });
+        }
+
+        //filter
+        if ($request->filled('unit')) {
+            $query->where('unit', $request->unit);
+        }
+
+        //sorting
+        $allowedSorts = ['unit', 'type', 'information', 'qty', 'producer'];
+        $sortBy = in_array($request->get('sort_by'), $allowedSorts) ? $request->get('sort_by') : 'id';
+        $order = $request->get('order', 'asc') === 'desc' ? 'desc' : 'asc';
+
+        $query->orderBy($sortBy, $order);
+
+        // Jika tidak ada parameter ‘search’, langsung ambil produk dengan paginasi
+        $data = $query->paginate(2)->appends($request->all());
+
+        $types = Product::select('unit')->distinct()->pluck('unit');
+
+        return view("master-data.product-master.index-product", compact('data', 'sortBy', 'order', 'types'));
+    }
     /**
      * Show the form for creating a new resource.
      */
@@ -33,17 +63,15 @@ class ProductController extends Controller
         //validasi input data
         $validasi_data = $request->validate([
             'product_name' => 'required|string|max:255',
-            'unit'=> 'required|string|max:50',
-            'type'=> 'required|string|max:50',
-            'information'=> 'nullable|string',
-            'qty'=> 'required|integer',
-            'producer'=> 'required|string|max:255',
+            'unit' => 'required|string|max:50',
+            'type' => 'required|string|max:50',
+            'information' => 'nullable|string',
+            'qty' => 'required|integer',
+            'producer' => 'required|string|max:255',
         ]);
 
-        //proses simpan data
         Product::create($validasi_data);
-
-        return redirect()->back()->with('success','Product created succesfully');
+        return redirect()->route('product-index')->with('success', 'Product berhasil ditambahkan!');
     }
 
     /**
@@ -51,7 +79,8 @@ class ProductController extends Controller
      */
     public function show(string $id)
     {
-        //
+        $product = Product::findOrFail($id);
+        return view("master-data.product-master.detail-product", compact('product'));
     }
 
     /**
@@ -60,7 +89,7 @@ class ProductController extends Controller
     public function edit(string $id)
     {
         $product = Product::findOrFail($id);
-        return view('master-data.product-master.edit-product', compact('product'));
+        return view("master-data.product-master.edit-product", compact('product'));
     }
 
     /**
@@ -79,7 +108,7 @@ class ProductController extends Controller
 
         $product = Product::findOrFail($id);
         $product->update([
-             'product_name' => $request->product_name,
+            'product_name' => $request->product_name,
             'unit' => $request->unit,
             'type' => $request->type,
             'information' => $request->information,
@@ -87,7 +116,7 @@ class ProductController extends Controller
             'producer' => $request->producer,
         ]);
 
-        return redirect()->back()->with('success','Product update succesfully');
+        return redirect()->route('product-index')->with('success', 'Product berhasil diperbarui!');
     }
 
     /**
@@ -95,6 +124,11 @@ class ProductController extends Controller
      */
     public function destroy(string $id)
     {
-        //
+        $product = Product::findOrFail($id);
+        if ($product) {
+            $product->delete();
+            return redirect()->route('product-index')->with('success', 'Product berhasil dihapus!');
+        }
+        return redirect()->route('product-index')->with('error', 'Product tidak ditemukan!');
     }
 }
